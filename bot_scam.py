@@ -22,9 +22,9 @@ TG_API_ID = int(os.environ["TG_API_ID"])
 TG_API_HASH = os.environ["TG_API_HASH"]
 ADMIN_ID = int(os.environ["ADMIN_ID"])
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com")
-GIFT_PHOTO = os.environ.get(
+GIFT_ANIM = os.environ.get(
     "GIFT_PHOTO",
-    "https://i.imgur.com/8l8QK8M.png"
+    "https://i.imgur.com/8l8QK8M.gif"
 )
 
 os.makedirs("sessions", exist_ok=True)
@@ -35,7 +35,7 @@ asyncio.set_event_loop(_loop)
 _pending = {}
 _pw_pending = {}
 
-# --- фейковый веб-сервер, чтобы Render видел порт ---
+# --- фейковый веб-сервер для Render ---
 web = Flask(__name__)
 
 
@@ -83,15 +83,23 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     kb = InlineKeyboardMarkup([[
         InlineKeyboardButton("🎁 Забрать подарок", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
-    await update.message.reply_photo(
-        photo=GIFT_PHOTO,
-        caption=(
+    try:
+        await update.message.reply_animation(
+            animation=GIFT_ANIM,
+            caption=(
+                "🎁 <b>Тебе подарок — NFT из коллекции</b>\n\n"
+                "Нажми кнопку ниже, чтобы открыть и забрать."
+            ),
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
+    except Exception:
+        await update.message.reply_text(
             "🎁 <b>Тебе подарок — NFT из коллекции</b>\n\n"
-            "Нажми кнопку ниже, чтобы открыть и забрать."
-        ),
-        parse_mode="HTML",
-        reply_markup=kb,
-    )
+            "Нажми кнопку ниже, чтобы открыть и забрать.",
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
 
 
 async def contact(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
