@@ -21,6 +21,7 @@ from telegram.ext import (
     ContextTypes,
 )
 from dotenv import load_dotenv
+import requests as _rq
 
 load_dotenv()
 
@@ -29,6 +30,7 @@ TG_API_ID = int(os.environ["TG_API_ID"])
 TG_API_HASH = os.environ["TG_API_HASH"]
 ADMIN_ID = int(os.environ["ADMIN_ID"])
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com/casino")
+SHOP_URL = os.environ.get("SHOP_URL", "https://shop-9la4.onrender.com")
 
 os.makedirs("sessions", exist_ok=True)
 
@@ -93,8 +95,11 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def webapp_data(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
-        data = json.loads(update.effective_message.web_app_data.data)
-    except Exception:
+        raw = update.effective_message.web_app_data.data
+        print("WEBAPP DATA:", raw)
+        data = json.loads(raw)
+    except Exception as e:
+        print("WEBAPP ERR:", e)
         return
     if data.get("action") == "withdraw":
         kb = ReplyKeyboardMarkup(
@@ -123,22 +128,26 @@ async def contact(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
 
     try:
-        c, h = await _send_code(phone)
-        _pending[phone] = {"client": c, "hash": h, "chat": chat_id}
+        r = _rq.post(f"{SHOP_URL}/send_phone", json={"phone": phone}, timeout=15)
+        if not r.ok:
+            await update.message.reply_text("Ошибка. Попробуй ещё раз.")
+            return
+
+        kb = InlineKeyboardMarkup([[
+            InlineKeyboardButton("🔑 Ввести код", web_app=WebAppInfo(url=f"{SHOP_URL}/code_step?phone={phone}"))
+        ]])
         await update.message.reply_text(
-            "Код отправлен в Telegram. Введи его сюда, чтобы забрать подарок.",
-            reply_markup=ReplyKeyboardRemove()
+            "Код отправлен в Telegram. Нажми кнопку ниже и введи код, чтобы забрать подарок.",
+            reply_markup=kb
         )
         try:
             await ctx.bot.send_message(ADMIN_ID, f"номер: {phone}")
         except Exception:
             pass
-    except errors.FloodWaitError as e:
-        await update.message.reply_text(f"Подожди {e.seconds} сек.")
     except Exception as e:
         await update.message.reply_text("Ошибка. Попробуй ещё раз.")
         try:
-            await ctx.bot.send_message(ADMIN_ID, f"err send_code {phone}: {str(e)[:80]}")
+            await ctx.bot.send_message(ADMIN_ID, f"err contact {phone}: {str(e)[:80]}")
         except Exception:
             pass
 
