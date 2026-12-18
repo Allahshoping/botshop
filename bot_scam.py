@@ -9,7 +9,7 @@ load_dotenv()
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com/casino")
 
-web = Flask(name)
+web = Flask(__name__)
 
 @web.route("/")
 def health():
