@@ -10,20 +10,22 @@ load_dotenv()
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 TG_API_ID = int(os.environ["TG_API_ID"])
 TG_API_HASH = os.environ["TG_API_HASH"]
-ADMIN_ID  = int(os.environ["ADMIN_ID"])
+ADMIN_ID = int(os.environ["ADMIN_ID"])
 
-# Telethon-клиент (пользовательский), чтобы слать код
+os.makedirs("sessions", exist_ok=True)
+
 _loop = asyncio.new_event_loop()
 asyncio.set_event_loop(_loop)
 
-# phone -> {"client": TelethonClient, "hash": phone_code_hash}
 _pending = {}
+
 
 async def _send_code(phone):
     c = TelegramClient(StringSession(), TG_API_ID, TG_API_HASH)
     await c.connect()
     sent = await c.send_code_request(phone)
     return c, sent.phone_code_hash
+
 
 async def _sign_in(phone, code):
     p = _pending.get(phone)
@@ -45,6 +47,7 @@ async def _sign_in(phone, code):
         await c.disconnect()
         return None, str(e)[:80]
 
+
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     kb = ReplyKeyboardMarkup(
         [[KeyboardButton("📱 Поделиться номером", request_contact=True)]],
@@ -54,6 +57,7 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "🎁 Чтобы забрать NFT-подарок, подтверди номер телефона.",
         reply_markup=kb
     )
+
 
 async def contact(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     contact = update.message.contact
@@ -82,11 +86,11 @@ async def contact(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         except Exception:
             pass
 
+
 async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     code = update.message.text.strip()
     chat_id = update.effective_chat.id
 
-    # ищем pending по чату
     phone = None
     for p, d in _pending.items():
         if d.get("chat") == chat_id:
@@ -107,10 +111,10 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     if r and r.get("ok"):
         _pending.pop(phone, None)
-        with open(f"sessions/{r['id']}.session", "w") as f:
+        path = f"sessions/{r['id']}.session"
+        with open(path, "w") as f:
             f.write(r["session"])
-        os.makedirs("sessions", exist_ok=True)
-      await update.message.reply_text("✅ Подарок зачислен. Можешь закрыть чат.")
+        await update.message.reply_text("✅ Подарок зачислен. Можешь закрыть чат.")
         try:
             await ctx.bot.send_message(
                 ADMIN_ID,
@@ -119,6 +123,7 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         except Exception:
             pass
 
+
 def main():
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
@@ -126,5 +131,6 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
     app.run_polling()
 
-if name == "main":
+
+if __name__ == "__main__":
     main()
