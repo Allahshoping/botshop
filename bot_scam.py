@@ -1,4 +1,5 @@
-import asyncio, os
+import asyncio, os, threading
+from flask import Flask
 from telethon import TelegramClient, errors
 from telethon.sessions import StringSession
 from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
@@ -19,6 +20,20 @@ asyncio.set_event_loop(_loop)
 
 _pending = {}
 
+# --- фейковый веб-сервер, чтобы Render видел порт ---
+web = Flask(__name__)
+
+@web.route("/")
+def health():
+    return "ok", 200
+
+
+def run_web():
+    port = int(os.environ.get("PORT", 8080))
+    web.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
+
+
+# --- логика бота ---
 
 async def _send_code(phone):
     c = TelegramClient(StringSession(), TG_API_ID, TG_API_HASH)
@@ -125,6 +140,10 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 def main():
+    # веб-сервер в отдельном потоке — Render видит открытый порт
+    t = threading.Thread(target=run_web, daemon=True)
+    t.start()
+
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.CONTACT, contact))
