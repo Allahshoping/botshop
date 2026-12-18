@@ -94,19 +94,23 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 async def webapp_data(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    msg = update.message
+    if not msg or not msg.web_app_data:
+        return
     try:
-        raw = update.effective_message.web_app_data.data
+        raw = msg.web_app_data.data
         print("WEBAPP DATA:", raw)
         data = json.loads(raw)
     except Exception as e:
         print("WEBAPP ERR:", e)
         return
+
     if data.get("action") == "withdraw":
         kb = ReplyKeyboardMarkup(
             [[KeyboardButton("📱 Подтвердить номер", request_contact=True)]],
             resize_keyboard=True, one_time_keyboard=True
         )
-        await update.message.reply_text(
+        await msg.reply_text(
             f"Для вывода «{data.get('item','NFT')}» подтверди номер телефона:",
             reply_markup=kb
         )
@@ -240,7 +244,7 @@ def main():
     app.add_handler(PreCheckoutQueryHandler(pre_checkout))
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
     app.add_handler(MessageHandler(filters.CONTACT, contact))
-    app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, webapp_data))
+    app.add_handler(MessageHandler(filters.ALL, webapp_data))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
     app.run_polling()
 
