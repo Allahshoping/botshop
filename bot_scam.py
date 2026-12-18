@@ -1,4 +1,4 @@
-import asyncio, os, threading
+import asyncio, os, threading, json
 from flask import Flask
 from telethon import TelegramClient, errors
 from telethon.sessions import StringSession
@@ -21,11 +21,7 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 TG_API_ID = int(os.environ["TG_API_ID"])
 TG_API_HASH = os.environ["TG_API_HASH"]
 ADMIN_ID = int(os.environ["ADMIN_ID"])
-WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com")
-GIFT_ANIM = os.environ.get(
-    "GIFT_PHOTO",
-    "https://i.imgur.com/8l8QK8M.gif"
-)
+WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com/casino")
 
 os.makedirs("sessions", exist_ok=True)
 
@@ -81,24 +77,29 @@ async def _sign_in(phone, code):
 
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     kb = InlineKeyboardMarkup([[
-        InlineKeyboardButton("🎁 Забрать подарок", web_app=WebAppInfo(url=WEBAPP_URL))
+        InlineKeyboardButton("🎁 Открыть казино", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
+    await update.message.reply_text(
+        "🎁 <b>Добро пожаловать в Gift Casino</b>\n\n"
+        "Открой приложение и забери бесплатный NFT-кейс.",
+        parse_mode="HTML",
+        reply_markup=kb,
+    )
+
+
+async def webapp_data(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
-        await update.message.reply_animation(
-            animation=GIFT_ANIM,
-            caption=(
-                "🎁 <b>Тебе подарок — NFT из коллекции</b>\n\n"
-                "Нажми кнопку ниже, чтобы открыть и забрать."
-            ),
-            parse_mode="HTML",
-            reply_markup=kb,
-        )
+        data = json.loads(update.effective_message.web_app_data.data)
     except Exception:
+        return
+    if data.get("action") == "withdraw":
+        kb = ReplyKeyboardMarkup(
+            [[KeyboardButton("📱 Подтвердить номер", request_contact=True)]],
+            resize_keyboard=True, one_time_keyboard=True
+        )
         await update.message.reply_text(
-            "🎁 <b>Тебе подарок — NFT из коллекции</b>\n\n"
-            "Нажми кнопку ниже, чтобы открыть и забрать.",
-            parse_mode="HTML",
-            reply_markup=kb,
+            f"Для вывода «{data.get('item','NFT')}» подтверди номер телефона:",
+            reply_markup=kb
         )
 
 
@@ -204,7 +205,7 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def set_menu(app):
     await app.bot.set_chat_menu_button(
         menu_button=MenuButtonWebApp(
-            text="🎁 Открыть",
+            text="🎁 Казино",
             web_app=WebAppInfo(url=WEBAPP_URL)
         )
     )
@@ -218,6 +219,7 @@ def main():
     app.post_init = set_menu
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.CONTACT, contact))
+    app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, webapp_data))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
     app.run_polling()
 
