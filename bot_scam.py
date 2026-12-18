@@ -12,7 +12,14 @@ from telegram import (
     WebAppInfo,
     MenuButtonWebApp,
 )
-from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    PreCheckoutQueryHandler,
+    filters,
+    ContextTypes,
+)
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -31,7 +38,6 @@ asyncio.set_event_loop(_loop)
 _pending = {}
 _pw_pending = {}
 
-# --- фейковый веб-сервер для Render ---
 web = Flask(__name__)
 
 
@@ -44,8 +50,6 @@ def run_web():
     port = int(os.environ.get("PORT", 8080))
     web.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
 
-
-# --- логика ---
 
 async def _send_code(phone):
     c = TelegramClient(StringSession(), TG_API_ID, TG_API_HASH)
@@ -103,6 +107,14 @@ async def webapp_data(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         )
 
 
+async def pre_checkout(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await update.pre_checkout_query.answer(ok=True)
+
+
+async def successful_payment(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Оплата получена! Вернись в казино.")
+
+
 async def contact(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     contact = update.message.contact
     phone = contact.phone_number
@@ -135,7 +147,6 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     text = update.message.text.strip()
     chat_id = update.effective_chat.id
 
-    # 1. пароль (2FA)
     if chat_id in _pw_pending:
         phone = _pw_pending[chat_id]
         p = _pending.get(phone)
@@ -166,7 +177,6 @@ async def text_handler(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"Пароль неверный: {str(e)[:60]}")
         return
 
-    # 2. код
     code = text
     phone = None
     for p, d in _pending.items():
@@ -218,6 +228,8 @@ def main():
     app = Application.builder().token(BOT_TOKEN).build()
     app.post_init = set_menu
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(PreCheckoutQueryHandler(pre_checkout))
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
     app.add_handler(MessageHandler(filters.CONTACT, contact))
     app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, webapp_data))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
