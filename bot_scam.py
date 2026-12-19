@@ -9,7 +9,7 @@ load_dotenv()
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 WEBAPP_URL = os.environ.get("WEBAPP_URL", "https://shop-9la4.onrender.com/casino")
 
-web = Flask(__name__)
+web = Flask(name)
 
 @web.route("/")
 def health():
@@ -29,9 +29,12 @@ async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     )
 
 async def set_menu(app):
-    await app.bot.set_chat_menu_button(
-        menu_button=MenuButtonWebApp(text="🎁 Казино", web_app=WebAppInfo(url=WEBAPP_URL))
-    )
+    try:
+        await app.bot.set_chat_menu_button(
+            menu_button=MenuButtonWebApp(text="🎁 Казино", web_app=WebAppInfo(url=WEBAPP_URL))
+        )
+    except Exception as e:
+        print("menu err:", e)
 
 def main():
     threading.Thread(target=run_web, daemon=True).start()
@@ -40,5 +43,5 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.run_polling()
 
-if __name__ == "__main__":
+if name == "main":
     main()
